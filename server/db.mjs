@@ -121,9 +121,26 @@ CREATE TABLE IF NOT EXISTS source_cache (
   bitrate INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'unknown',
   checked_at INTEGER NOT NULL,
+  auth_tag TEXT NOT NULL DEFAULT 'free',
   PRIMARY KEY (provider, song_id)
 );
+
+-- 网易云扫码登录绑定（MUSIC_U 等凭证只存服务端，绝不下发前端）
+CREATE TABLE IF NOT EXISTS netease_auth (
+  bind_key TEXT PRIMARY KEY,
+  cookie_json TEXT NOT NULL,
+  nickname TEXT NOT NULL DEFAULT '',
+  vip_type INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER
+);
 `)
+
+// 迁移：source_cache 增加 auth_tag 列（旧库升级用）
+const cacheCols = db.prepare("PRAGMA table_info(source_cache)").all().map((c) => c.name)
+if (!cacheCols.includes('auth_tag')) {
+  db.prepare("ALTER TABLE source_cache ADD COLUMN auth_tag TEXT NOT NULL DEFAULT 'free'").run()
+}
 
 export function now() { return Date.now() }
 
@@ -142,18 +159,19 @@ export function upsertSong(song, playability = 'unknown') {
   )
 }
 
-export function cacheSource(provider, songId, source) {
+export function cacheSource(provider, songId, source, authTag = 'free') {
   db.prepare(`
-    INSERT INTO source_cache (provider, song_id, url, size, bitrate, status, checked_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO source_cache (provider, song_id, url, size, bitrate, status, checked_at, auth_tag)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(provider, song_id) DO UPDATE SET
       url = excluded.url, size = excluded.size, bitrate = excluded.bitrate,
-      status = excluded.status, checked_at = excluded.checked_at
-  `).run(provider, String(songId), source.url || '', source.size || 0, source.bitrate || 0, source.status || 'unknown', now())
+      status = excluded.status, checked_at = excluded.checked_at, auth_tag = excluded.auth_tag
+  `).run(provider, String(songId), source.url || '', source.size || 0, source.bitrate || 0, source.status || 'unknown', now(), authTag)
 }
 
-export function getCachedSource(provider, songId, maxAgeMs = 10 * 60 * 1000) {
-  const row = db.prepare('SELECT * FROM source_cache WHERE provider = ? AND song_id = ?').get(provider, String(songId))
+// 缓存按凭证类型隔离：vip 取到的流地址不服务匿名会话，反之亦然
+export function getCachedSource(provider, songId, maxAgeMs = 10 * 60 * 1000, authTag = 'free') {
+  const row = db.prepare('SELECT * FROM source_cache WHERE provider = ? AND song_id = ? AND auth_tag = ?').get(provider, String(songId), authTag)
   if (!row) return null
   if (Date.now() - row.checked_at > maxAgeMs || row.status !== 'available') return null
   return row

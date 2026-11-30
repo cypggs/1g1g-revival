@@ -13,6 +13,7 @@ import { Welcome } from './components/Welcome'
 import { LyricsWindow } from './components/LyricsWindow'
 import { AuthModal } from './components/AuthModal'
 import { SettingsModal } from './components/SettingsModal'
+import { NetEaseAuthModal } from './components/NetEaseAuthModal'
 import { CommentsPanel } from './components/CommentsPanel'
 
 export default function App() {
@@ -74,6 +75,7 @@ export default function App() {
       <LyricsWindow />
       <AuthModal />
       <SettingsModal />
+      <NetEaseAuthModal />
       <CommentsPanel />
       {error && <div className="toast">{error}</div>}
     </>

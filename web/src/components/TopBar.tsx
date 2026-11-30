@@ -10,7 +10,7 @@ const SWATCHES: { name: ThemeName; className: string; label: string }[] = [
 ]
 
 export function TopBar() {
-  const { user, theme, setTheme, setAuthModal, logout, setSettingsOpen } = useApp()
+  const { user, theme, setTheme, setAuthModal, logout, setSettingsOpen, neAuth, setNeAuthOpen } = useApp()
 
   return (
     <header className="topbar">
@@ -20,6 +20,14 @@ export function TopBar() {
         <span className="beta">Beta</span>
       </div>
       <div className="user-zone">
+        <button
+          className={`link ne-login-btn${neAuth ? ' bound' : ''}`}
+          title={neAuth ? `已绑定网易云：${neAuth.nickname}` : '扫码登录网易云音乐，畅听 VIP 歌曲'}
+          onClick={() => setNeAuthOpen(true)}
+        >
+          {neAuth ? `🎵 ${neAuth.nickname}` : 'VIP'}
+          {neAuth && neAuth.vipType > 0 && <span className="ne-vip-badge">黑胶</span>}
+        </button>
         {user ? (
           <>
             <span className="welcome">欢迎你! {user.name}</span>

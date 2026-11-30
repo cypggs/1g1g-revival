@@ -15,8 +15,9 @@ function shuffled(items) {
 }
 
 // 候选池：日推 + 热歌榜/飙升榜/新歌榜，5 分钟缓存
-export async function candidatePool() {
-  return cached('radio-candidates', 300, async () => {
+// session：VIP 登录用户的网易云 Cookie，可扩大可播范围
+export async function candidatePool(session) {
+  return cached(session?.MUSIC_U ? 'radio-candidates-vip' : 'radio-candidates', 300, async () => {
     const [daily, hot, soaring, fresh] = await Promise.all([
       get('/api/v3/discovery/recommend/songs').catch(() => ({ data: { dailySongs: [] } })),
       get('/api/v6/playlist/detail', { id: 3778678, n: 1000 }),
@@ -36,13 +37,14 @@ export async function candidatePool() {
 
 // 验证一批候选，返回可完整播放的歌曲（含 streamUrl）
 // exclude: 需要排除的 provider id 集合（近期已播/黑名单歌手等由调用方处理）
-export async function verifiedRadio({ count = 30, excludeIds = new Set(), seedTags = [] } = {}) {
-  const candidates = await candidatePool()
+export async function verifiedRadio({ count = 30, excludeIds = new Set(), seedTags = [], session } = {}) {
+  const candidates = await candidatePool(session)
   const pool = shuffled(candidates.filter((item) => !excludeIds.has(String(item.id))))
+  const level = session?.MUSIC_U ? 'exhigh' : 'standard'
   const available = []
   for (let offset = 0; offset < pool.length && available.length < count && offset < 300; offset += 100) {
     const batch = pool.slice(offset, offset + 100)
-    const sources = await resolveSources(batch.map((item) => item.id)).catch(() => [])
+    const sources = await resolveSources(batch.map((item) => item.id), { level, session }).catch(() => [])
     const byId = new Map(sources.map((s) => [s.id, s]))
     for (const item of batch) {
       const src = byId.get(String(item.id))

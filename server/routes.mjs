@@ -4,6 +4,7 @@ import * as auth from './auth.mjs'
 import * as provider from './provider.mjs'
 import { verifiedRadio } from './radio.mjs'
 import * as rec from './recommend.mjs'
+import * as n163 from './n163auth.mjs'
 
 function send(res, code, payload, headers = {}) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers })
@@ -40,6 +41,12 @@ function exclusionSet(ctx, extraIds = []) {
   return { exclude, profile }
 }
 
+// 当前请求的网易云登录会话 + 缓存隔离标签
+function n163Ctx(ctx) {
+  const session = n163.loadSession(ctx)
+  return { session, tag: session.MUSIC_U ? 'vip' : 'free' }
+}
+
 export async function handleApi(req, res, url) {
   const p = url.pathname
   const method = req.method
@@ -57,22 +64,45 @@ export async function handleApi(req, res, url) {
   if (p === '/api/bootstrap') {
     // 首批歌曲：一周验证池随机 20 首（原版：一周以来用户收听最多）
     const { exclude } = exclusionSet(ctx)
-    const batch = await verifiedRadio({ count: 20, excludeIds: exclude })
+    const { session } = n163Ctx(ctx)
+    const batch = await verifiedRadio({ count: 20, excludeIds: exclude, session })
     return send(res, 200, { code: 200, tracks: batch.map(publicTrack) })
+  }
+
+  // ---- 网易云扫码登录（用户自己的 VIP 账号） ----
+  if (p === '/api/n163/qr') {
+    const data = await n163.createQr()
+    return send(res, 200, { code: 200, ...data })
+  }
+  if (p === '/api/n163/qr/check') {
+    const key = url.searchParams.get('key') || ''
+    if (!key) return send(res, 400, { code: 400, message: '缺少二维码 key' })
+    const result = await n163.checkQr(key, ctx)
+    return send(res, 200, { code: 200, ...result })
+  }
+  if (p === '/api/n163/auth') {
+    const profile = n163.getProfile(ctx)
+    return send(res, 200, { code: 200, auth: !!profile, profile })
+  }
+  if (p === '/api/n163/unbind' && method === 'POST') {
+    n163.unbind(ctx)
+    return send(res, 200, { code: 200 })
   }
 
   // ---- 播放流 ----
   if (p === '/api/stream') {
     const id = url.searchParams.get('id')
     if (!id) return send(res, 400, { code: 400, message: '缺少歌曲 id' })
-    const cached = getCachedSource('netease', id)
+    const { session, tag } = n163Ctx(ctx)
+    const cached = getCachedSource('netease', id, 10 * 60 * 1000, tag)
     if (cached) return send(res, 200, { code: 200, stream: { url: cached.url, bitrate: cached.bitrate } })
-    const [source] = await provider.resolveSources([id])
+    const level = tag === 'vip' ? 'exhigh' : 'standard'
+    const [source] = await provider.resolveSources([id], { level, session })
     if (!source?.playable || !source.url) {
       upsertSong({ id }, 'unavailable')
       return send(res, 200, { code: 404, message: '这首歌曲暂时无法播放，可能需要会员或存在版权限制' })
     }
-    cacheSource('netease', id, { ...source, status: 'available' })
+    cacheSource('netease', id, { ...source, status: 'available' }, tag)
     upsertSong({ id }, 'available')
     return send(res, 200, { code: 200, stream: { url: source.url, bitrate: source.bitrate } })
   }
@@ -81,9 +111,11 @@ export async function handleApi(req, res, url) {
   if (p === '/api/search') {
     const q = (url.searchParams.get('q') || '').trim()
     if (!q) return send(res, 200, { code: 200, songs: [], total: 0 })
+    const { session, tag } = n163Ctx(ctx)
     const { songs, total } = await provider.searchSongs(q, {
       limit: Math.min(Number(url.searchParams.get('limit')) || 30, 60),
       offset: Number(url.searchParams.get('offset')) || 0,
+      session,
     })
     // 收藏置顶（原版行为：搜索结果中自己收藏的排在最前）
     let favorites = []
@@ -92,7 +124,8 @@ export async function handleApi(req, res, url) {
     }
     const favSet = new Set(favorites.map(String))
     // 批量验证可播放性（一次 EAPI 调用），不可播放的标记出来
-    const sources = await provider.resolveSources(songs.map((t) => t.id)).catch(() => [])
+    const level = tag === 'vip' ? 'exhigh' : 'standard'
+    const sources = await provider.resolveSources(songs.map((t) => t.id), { level, session }).catch(() => [])
     const playableSet = new Set(sources.filter((s) => s.playable).map((s) => s.id))
     const mapped = songs.map((t) => ({
       ...publicTrack(t),
@@ -107,8 +140,10 @@ export async function handleApi(req, res, url) {
   // ---- 榜单（栏目区"热门"） ----
   if (p === '/api/chart') {
     const data = await provider.getChart(url.searchParams.get('kind') || 'hot')
+    const { session, tag } = n163Ctx(ctx)
     const slice = data.songs.slice(0, 30)
-    const sources = await provider.resolveSources(slice.map((t) => t.id)).catch(() => [])
+    const level = tag === 'vip' ? 'exhigh' : 'standard'
+    const sources = await provider.resolveSources(slice.map((t) => t.id), { level, session }).catch(() => [])
     const playableSet = new Set(sources.filter((s) => s.playable).map((s) => s.id))
     return send(res, 200, {
       code: 200, name: data.name,
@@ -123,7 +158,8 @@ export async function handleApi(req, res, url) {
   // ---- 手气不错 ----
   if (p === '/api/lucky') {
     const { exclude, profile } = exclusionSet(ctx)
-    const batch = await verifiedRadio({ count: 30, excludeIds: exclude })
+    const { session } = n163Ctx(ctx)
+    const batch = await verifiedRadio({ count: 30, excludeIds: exclude, session })
     const picked = rec.diversify(batch, profile, { count: 15 })
     const reasons = buildReasons(picked, profile)
     return send(res, 200, { code: 200, tracks: picked.map(publicTrack), reasons })
@@ -135,7 +171,8 @@ export async function handleApi(req, res, url) {
     const currentIds = Array.isArray(body.excludeIds) ? body.excludeIds : []
     const { exclude, profile } = exclusionSet(ctx, currentIds)
     const count = Math.min(Number(body.count) || 5, 10)
-    const batch = await verifiedRadio({ count: count * 3, excludeIds: exclude })
+    const { session } = n163Ctx(ctx)
+    const batch = await verifiedRadio({ count: count * 3, excludeIds: exclude, session })
     const picked = rec.diversify(batch, profile, { count })
     return send(res, 200, { code: 200, tracks: picked.map(publicTrack) })
   }

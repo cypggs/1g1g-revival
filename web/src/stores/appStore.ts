@@ -1,6 +1,6 @@
 // 应用状态：用户 / 主题 / 浏览区 / 弹窗
 import { create } from 'zustand'
-import type { User, ThemeName, BrowserTab, UserSettings, BrowserResult } from '../types'
+import type { User, ThemeName, BrowserTab, UserSettings, BrowserResult, NeProfile } from '../types'
 import { get, post, put } from '../services/api'
 
 const LS_THEME = '1g1g-theme'
@@ -17,6 +17,8 @@ interface AppState {
   welcome: boolean
   authModal: 'login' | 'register' | null
   settingsOpen: boolean
+  neAuthOpen: boolean
+  neAuth: NeProfile | null
   lyricsOpen: boolean
   commentsOpen: boolean
   init: () => Promise<void>
@@ -28,6 +30,9 @@ interface AppState {
   setWelcome: (welcome: boolean) => void
   setAuthModal: (modal: 'login' | 'register' | null) => void
   setSettingsOpen: (open: boolean) => void
+  setNeAuthOpen: (open: boolean) => void
+  fetchNeAuth: () => Promise<void>
+  unbindNe: () => Promise<void>
   setLyricsOpen: (open: boolean) => void
   setCommentsOpen: (open: boolean) => void
   login: (email: string, password: string) => Promise<void>
@@ -54,6 +59,8 @@ export const useApp = create<AppState>((set, getState) => ({
   welcome: !localStorage.getItem('1g1g-started'),
   authModal: null,
   settingsOpen: false,
+  neAuthOpen: false,
+  neAuth: null,
   lyricsOpen: false,
   commentsOpen: false,
 
@@ -67,6 +74,19 @@ export const useApp = create<AppState>((set, getState) => ({
         applyTheme(data.settings.theme)
       }
     } catch { /* 未登录或网络问题，保持本地状态 */ }
+    void getState().fetchNeAuth()
+  },
+
+  fetchNeAuth: async () => {
+    try {
+      const data = await get<{ auth: boolean; profile: NeProfile | null }>('/api/n163/auth')
+      set({ neAuth: data.auth && data.profile ? data.profile : null })
+    } catch { set({ neAuth: null }) }
+  },
+
+  unbindNe: async () => {
+    await post('/api/n163/unbind')
+    set({ neAuth: null, neAuthOpen: false })
   },
 
   setTheme: (theme) => {
@@ -86,6 +106,7 @@ export const useApp = create<AppState>((set, getState) => ({
   },
   setAuthModal: (authModal) => set({ authModal }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  setNeAuthOpen: (neAuthOpen) => set({ neAuthOpen }),
   setLyricsOpen: (lyricsOpen) => set({ lyricsOpen }),
   setCommentsOpen: (commentsOpen) => set({ commentsOpen }),
 

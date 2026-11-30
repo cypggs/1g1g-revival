@@ -26,6 +26,12 @@ export interface User {
   name: string
 }
 
+// 网易云扫码登录的公开信息（凭证本身永不下发）
+export interface NeProfile {
+  nickname: string
+  vipType: number
+}
+
 export interface UserSettings {
   theme: ThemeName
   listLimit: number

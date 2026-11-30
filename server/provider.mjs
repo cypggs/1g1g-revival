@@ -10,31 +10,32 @@ export const CHARTS = {
   top: { id: 19723756, name: '原创榜' },
 }
 
-export async function searchSongs(keyword, { limit = 30, offset = 0 } = {}) {
-  const data = await get('/api/cloudsearch/pc', { s: keyword, type: 1, limit, offset, total: 'true' })
+export async function searchSongs(keyword, { limit = 30, offset = 0, session } = {}) {
+  const data = await get('/api/cloudsearch/pc', { s: keyword, type: 1, limit, offset, total: 'true' }, session || {})
   return {
     songs: tracks(data.result?.songs),
     total: data.result?.songCount || 0,
   }
 }
 
-export async function songDetails(ids) {
+export async function songDetails(ids, session) {
   if (!ids.length) return []
   const { data } = await eapiPost('/api/v3/song/detail', {
     c: JSON.stringify(ids.map((id) => ({ id: Number(id) }))),
-  })
+  }, session || {})
   return tracks(data.songs)
 }
 
 // 取流 + 可播放性判定（核心验证逻辑，三条件缺一不可）
 // 返回 { url, size, bitrate, fee, freeTrial } 或 null
-export async function resolveSources(ids, { level = 'standard', encodeType } = {}) {
+// session 为用户扫码登录的网易云 Cookie（VIP 账号可解封 VIP 歌曲）
+export async function resolveSources(ids, { level = 'standard', encodeType, session } = {}) {
   const et = encodeType || (['lossless', 'hires'].includes(level) ? 'flac' : 'mp3')
   const { data } = await eapiPost('/api/song/enhance/player/url/v1', {
     ids: JSON.stringify(ids.map(Number)),
     level,
     encodeType: et,
-  })
+  }, session || {})
   const streams = data.data || []
   return streams.map((s) => {
     const playable = !!(s?.url && s.size && !s.freeTrialInfo)
