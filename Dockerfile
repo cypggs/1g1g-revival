@@ -13,7 +13,8 @@ ENV NODE_ENV=production \
     PORT=3000 \
     DATA_DIR=/app/data
 WORKDIR /app
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
 COPY --from=build /app/web/dist ./web/dist
 RUN mkdir -p /app/data && addgroup -S 1g1g && adduser -S 1g1g -G 1g1g && chown -R 1g1g:1g1g /app/data
