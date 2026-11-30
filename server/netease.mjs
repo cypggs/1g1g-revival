@@ -1,11 +1,13 @@
-// 网易云音乐双通道 API 客户端 —— 移植自 mygo-web-cloudmusic（已验证实现）
+// 网易云音乐双通道 API 客户端 —— 对齐 sogud/mygo-music-netease 已验证实现
 // 公开通道 music.163.com/api/* + EAPI 加密通道 interfacepc.music.163.com/eapi/*
 import { createHash, createCipheriv, randomBytes } from 'node:crypto'
 
 const API = 'https://music.163.com'
 const EAPI = 'https://interfacepc.music.163.com'
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15'
-const EAPI_UA = 'NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)'
+// HTTP UA 必须与下方 Windows 桌面端 EAPI header 配套，否则触发网易 -460/设备风控
+const EAPI_APPVER = '3.1.17.204416'
+const EAPI_UA = `Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/${EAPI_APPVER}`
 const deviceId = randomBytes(26).toString('hex').toUpperCase()
 
 export function cookieHeader(session) {
@@ -15,10 +17,10 @@ export function cookieHeader(session) {
     .join('; ')
 }
 
-export async function request(url, { method = 'GET', form, session = {}, eapi = false } = {}) {
+export async function request(url, { method = 'GET', form, session = {}, eapi = false, cookie = '' } = {}) {
   const headers = { 'User-Agent': eapi ? EAPI_UA : UA, Referer: `${API}/` }
-  const cookie = cookieHeader(session)
-  if (cookie) headers.Cookie = cookie
+  const cookieValue = cookie || cookieHeader(session)
+  if (cookieValue) headers.Cookie = cookieValue
   let body
   if (form) {
     body = new URLSearchParams(form).toString()
@@ -60,20 +62,25 @@ export async function eapiPost(apiPath, values, session = {}) {
     osver: 'Microsoft-Windows-10-Professional-build-19045-64bit',
     deviceId,
     os: 'pc',
-    appver: '3.1.17.204416',
+    appver: EAPI_APPVER,
     versioncode: '140',
     mobilename: '',
     buildver: String(Math.floor(now / 1000)),
     resolution: '1920x1080',
     channel: 'netease',
-    requestId: `${now}_${String(now % 1000).padStart(4, '0')}`,
+    requestId: `${now}_${String(Math.floor(Math.random() * 1000)).padStart(4, '0')}`,
     __csrf: session.__csrf || '',
     ...(session.MUSIC_U ? { MUSIC_U: session.MUSIC_U } : {}),
     ...(session.NMTID ? { NMTID: session.NMTID } : {}),
   }
   const params = eapiEncrypt(apiPath, { ...values, header, e_r: false })
   const url = `${EAPI}/eapi/${apiPath.replace(/^\/api\//, '')}`
-  return request(url, { method: 'POST', form: { params }, session, eapi: true })
+  // 官方 PC 客户端惯例：EAPI header 全部字段以 Cookie 形式发送（mygo 同款），
+  // 只发 MUSIC_U 等三个键会被识别为伪造客户端
+  const cookie = Object.entries(header)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    .join('; ')
+  return request(url, { method: 'POST', form: { params }, eapi: true, cookie })
 }
 
 // 统一歌曲字段（兼容多种上游返回形态）

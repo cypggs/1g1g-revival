@@ -339,6 +339,25 @@ body.browser-closed .stage { gap: 0; }
   background: linear-gradient(135deg, #c01868, #8f0f4c); border-radius: 3px;
 }
 .ne-login-btn.bound { font-weight: 600; }
+.ne-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid #d5dee8; width: 100%; justify-content: center; }
+.ne-tab {
+  padding: 6px 14px; font-size: 13px; color: #77879a; background: none; border: none;
+  border-bottom: 2px solid transparent; cursor: pointer; margin-bottom: -1px;
+}
+.ne-tab.active { color: #33689e; border-bottom-color: #33689e; font-weight: 600; }
+.ne-sms-form { display: flex; flex-direction: column; gap: 10px; width: 240px; margin: 4px auto 0; }
+.ne-input {
+  width: 100%; padding: 8px 10px; font-size: 14px;
+  border: 1px solid #c8d4e0; border-radius: 4px; background: #fff; color: #2b2b2b;
+  box-sizing: border-box; outline: none;
+}
+.ne-input:focus { border-color: #33689e; }
+.ne-sms-row { display: flex; gap: 8px; }
+.ne-sms-row .ne-input { flex: 1; }
+.ne-sms-row .ghost-btn { white-space: nowrap; font-size: 12px; padding: 0 10px; }
+.ne-sms-row .ghost-btn:disabled { opacity: 0.55; cursor: default; }
+.ne-sms-login { margin-top: 2px; }
+.ne-sms-login:disabled { opacity: 0.6; cursor: default; }
 
 /* ===== 歌词窗口 ===== */
 .lyrics-window {

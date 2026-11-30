@@ -88,6 +88,28 @@ export async function handleApi(req, res, url) {
     n163.unbind(ctx)
     return send(res, 200, { code: 200 })
   }
+  // 短信验证码登录（扫码被风控时的备选）
+  if (p === '/api/n163/sms' && method === 'POST') {
+    const body = await json()
+    const phone = String(body.phone || '')
+    if (!/^1\d{10}$/.test(phone)) return send(res, 400, { code: 400, message: '手机号格式不正确' })
+    try {
+      await n163.sendSms(phone)
+      return send(res, 200, { code: 200 })
+    } catch (e) {
+      return send(res, 200, { code: 400, message: e.message || '验证码发送失败' })
+    }
+  }
+  if (p === '/api/n163/sms/login' && method === 'POST') {
+    const body = await json()
+    const phone = String(body.phone || '')
+    const captcha = String(body.captcha || '')
+    if (!/^1\d{10}$/.test(phone)) return send(res, 400, { code: 400, message: '手机号格式不正确' })
+    if (!/^\d{4,8}$/.test(captcha)) return send(res, 400, { code: 400, message: '验证码格式不正确' })
+    const result = await n163.loginBySms(phone, captcha, ctx)
+    if (result.code !== 200) return send(res, 200, { code: result.code, message: result.message || '登录失败' })
+    return send(res, 200, { code: 200, profile: result.profile })
+  }
 
   // ---- 播放流 ----
   if (p === '/api/stream') {
