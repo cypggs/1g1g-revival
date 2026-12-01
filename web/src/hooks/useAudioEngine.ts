@@ -56,8 +56,14 @@ export async function loadCurrent(autoplay: boolean): Promise<void> {
     usePlayer.setState({ loading: false })
   } catch (error) {
     if (seq !== loadSeq) return
-    usePlayer.setState({ loading: false, playing: false, error: error instanceof Error ? error.message : '播放失败' })
+    usePlayer.setState({ loading: false, playing: false, error: friendlyError(error) })
   }
+}
+
+// 把浏览器原生报错（如 NotSupportedError 的英文长句）换成用户能看懂的话
+function friendlyError(error: unknown): string {
+  if (error instanceof DOMException && error.name === 'NotSupportedError') return '音频加载失败，正在尝试换源重播…'
+  return error instanceof Error ? error.message : '播放失败'
 }
 
 function advanceAndLoad(reason: 'ended' | 'skip') {
@@ -76,7 +82,7 @@ export const controls = {
       const notAllowed = error instanceof DOMException && error.name === 'NotAllowedError'
       usePlayer.getState().setError(notAllowed
         ? '浏览器阻止了自动播放，请再点一次播放按钮'
-        : error instanceof Error ? error.message : '播放失败')
+        : friendlyError(error))
     }
   },
   pause() { element().pause() },
@@ -134,7 +140,11 @@ export function useAudioEngine() {
       const buffered = el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0
       usePlayer.setState({ buffered })
     })
-    el.addEventListener('play', () => setPlaying(true))
+    el.addEventListener('play', () => {
+      setPlaying(true)
+      // 播放真正开始时清掉之前的错误提示（换源重试成功后错误不该残留）
+      if (usePlayer.getState().error) usePlayer.setState({ error: '' })
+    })
     el.addEventListener('pause', () => setPlaying(false))
     el.addEventListener('waiting', () => setLoading(true))
     el.addEventListener('canplay', () => setLoading(false))
@@ -151,15 +161,16 @@ export function useAudioEngine() {
       // 播放中出错：自动重取源一次，再失败切下一首
       const song = usePlayer.getState().songs[0]
       if (!song) return
+      const seq = loadSeq
       setLoading(true)
       streamUrlFor(song, true)
         .then((url) => {
-          if (loadSeq !== loadSeq) return
+          if (seq !== loadSeq) return
           el.src = url
           el.load()
           return el.play()
         })
-        .catch(() => advanceAndLoad('skip'))
+        .catch(() => { if (seq === loadSeq) advanceAndLoad('skip') })
     })
   }, [])
 
