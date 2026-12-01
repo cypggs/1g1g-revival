@@ -6,11 +6,10 @@ import { useAudioEngine, loadCurrent } from './hooks/useAudioEngine'
 import { useKeyboard } from './hooks/useKeyboard'
 import { TopBar } from './components/TopBar'
 import { NavBar } from './components/NavBar'
-import { PlayerWidget } from './components/PlayerWidget'
+import { PlayerCard } from './components/PlayerCard'
 import { BrowserPanel } from './components/BrowserPanel'
 import { InfoBar } from './components/InfoBar'
 import { Welcome } from './components/Welcome'
-import { LyricsWindow } from './components/LyricsWindow'
 import { AuthModal } from './components/AuthModal'
 import { SettingsModal } from './components/SettingsModal'
 import { NetEaseAuthModal } from './components/NetEaseAuthModal'
@@ -69,11 +68,10 @@ export default function App() {
       <TopBar />
       <NavBar />
       <main className="stage">
-        <PlayerWidget />
+        <PlayerCard />
         <BrowserPanel />
       </main>
       <InfoBar />
-      <LyricsWindow />
       <AuthModal />
       <SettingsModal />
       <NetEaseAuthModal />
