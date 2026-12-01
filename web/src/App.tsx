@@ -15,6 +15,7 @@ import { AuthModal } from './components/AuthModal'
 import { SettingsModal } from './components/SettingsModal'
 import { NetEaseAuthModal } from './components/NetEaseAuthModal'
 import { CommentsPanel } from './components/CommentsPanel'
+import { ToastStack } from './components/ToastStack'
 
 export default function App() {
   const { welcome, browserVisible, init } = useApp()
@@ -78,6 +79,7 @@ export default function App() {
       <NetEaseAuthModal />
       <CommentsPanel />
       {error && <div className="toast">{error}</div>}
+      <ToastStack />
     </>
   )
 }

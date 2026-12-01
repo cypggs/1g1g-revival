@@ -4,6 +4,7 @@ import { usePlayer } from '../stores/playerStore'
 import { useApp } from '../stores/appStore'
 import { controls, loadCurrent } from '../hooks/useAudioEngine'
 import { post } from '../services/api'
+import { notify } from '../stores/toastStore'
 import type { Song } from '../types'
 
 function formatTime(sec: number): string {
@@ -41,8 +42,8 @@ export function PlayerWidget() {
       album: song.album, coverUrl: song.coverUrl, duration: song.duration,
     }).then(() => {
       useApp.setState({}) // refresh
-      alert(`已收藏《${song.name}》`)
-    }).catch((e) => alert(e.message))
+      notify(`已收藏《${song.name}》`)
+    }).catch((e) => notify(e.message, 'error'))
   }
 
   const modeText = player.mode === 'all' ? '全部' : player.mode === 'locked' ? '锁定' : '单曲'

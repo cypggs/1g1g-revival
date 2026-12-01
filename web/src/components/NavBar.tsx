@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useApp } from '../stores/appStore'
 import { usePlayer } from '../stores/playerStore'
 import { get } from '../services/api'
+import { notify } from '../stores/toastStore'
 import type { BrowserTab, BrowserResult, Song } from '../types'
 
 export function NavBar() {
@@ -23,7 +24,7 @@ export function NavBar() {
     } catch (error) {
       setBrowserResult({ title: '加载失败', songs: [] })
       useApp.setState({ browserLoading: false })
-      alert(error instanceof Error ? error.message : '加载失败')
+      notify(error instanceof Error ? error.message : '加载失败', 'error')
     } finally {
       setLoading(false)
     }

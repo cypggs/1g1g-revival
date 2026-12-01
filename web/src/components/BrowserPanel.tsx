@@ -3,6 +3,7 @@ import { useApp } from '../stores/appStore'
 import { usePlayer } from '../stores/playerStore'
 import { controls, loadCurrent } from '../hooks/useAudioEngine'
 import { get, post, put, del } from '../services/api'
+import { notify } from '../stores/toastStore'
 import type { Song, BrowserResult } from '../types'
 
 export function BrowserPanel() {
@@ -115,7 +116,7 @@ export function BrowserPanel() {
                 </>
               )}
               <button title="添加/修改附注" onClick={() => void editNote(song)}>✎</button>
-              <button title="收藏" onClick={() => void favorite(song).catch((e) => alert(e.message))}>★</button>
+              <button title="收藏" onClick={() => void favorite(song).then(() => notify(`已收藏《${song.name}》`)).catch((e) => notify(e.message, 'error'))}>★</button>
               {browserTab === 'favorites' && (
                 <button title="删除收藏" onClick={() => void del(`/api/favorites/${encodeURIComponent(song.id)}`).then(refresh)}>✕</button>
               )}

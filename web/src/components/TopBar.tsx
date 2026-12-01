@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useApp } from '../stores/appStore'
 import type { ThemeName } from '../types'
 
@@ -11,6 +12,7 @@ const SWATCHES: { name: ThemeName; className: string; label: string }[] = [
 
 export function TopBar() {
   const { user, theme, setTheme, setAuthModal, logout, setSettingsOpen, neAuth, setNeAuthOpen } = useApp()
+  const [helpOpen, setHelpOpen] = useState(false)
 
   return (
     <header className="topbar">
@@ -42,7 +44,7 @@ export function TopBar() {
         )}
         <a className="link" href="https://github.com/cypggs/1g1g-revival" target="_blank" rel="noreferrer">GitHub</a>
         <a className="link" href="https://tieba.baidu.com/f?kw=%E4%BA%A6%E6%AD%8C" target="_blank" rel="noreferrer">亦歌吧</a>
-        <button className="link" onClick={() => alert('帮助：\n\nT 热门  F 收藏  H 刚听过\nP 播放/暂停  N 下一首  M 静音\n\n双击"下一首"按钮可更换当前歌曲播放源。')}>帮助</button>
+        <button className="link" onClick={() => setHelpOpen(true)}>帮助</button>
         <span className="swatches" title="配色方案">
           {SWATCHES.map((s) => (
             <button
@@ -54,6 +56,25 @@ export function TopBar() {
           ))}
         </span>
       </div>
+      {helpOpen && (
+        <div className="modal-mask" onClick={() => setHelpOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <span>键盘快捷键</span>
+              <button className="close" onClick={() => setHelpOpen(false)}>✕</button>
+            </div>
+            <div className="modal-body help-body">
+              <div><kbd>T</kbd>热门榜单</div>
+              <div><kbd>F</kbd>我的收藏</div>
+              <div><kbd>H</kbd>刚刚听过</div>
+              <div><kbd>P</kbd>播放 / 暂停</div>
+              <div><kbd>N</kbd>下一首</div>
+              <div><kbd>M</kbd>静音</div>
+              <p className="help-tip">双击「下一首」按钮可更换当前歌曲的播放源。</p>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   )
 }
